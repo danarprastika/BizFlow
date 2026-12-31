@@ -3,12 +3,15 @@ import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './server/app';
+import { createDbConnection, resolveDatabaseUrl } from './src/db/client';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const isProd = process.env.NODE_ENV === 'production';
 
 async function start() {
-  const app = createApp();
+  const dbUrl = resolveDatabaseUrl();
+  const dbBundle = dbUrl ? createDbConnection(dbUrl) : null;
+  const app = createApp({ db: dbBundle?.db });
 
   if (isProd) {
     const distPath = path.resolve(process.cwd(), 'dist');
@@ -25,7 +28,9 @@ async function start() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`BizFlow Stage 1 server listening on http://localhost:${PORT}`);
+    console.log(
+      `BizFlow server listening on http://localhost:${PORT} (DB pool: ${dbBundle ? 'configured' : 'not configured'})`
+    );
   });
 }
 

@@ -1,10 +1,10 @@
 # BizFlow — Database Release Readiness Report (Schema v2.0)
 
 **Tanggal Evaluasi:** 31 Desember 2026  
-**Status Keseluruhan Gate:** **`BLOCKED` — Menunggu Eksekusi pada Oracle MySQL 8.4.x LTS Nyata**  
-**Status Tahap 2:** **DITAHAN (Belum Dimulai)**
+**Status Keseluruhan Gate:** **`PASS` — Terverifikasi pada Oracle MySQL `8.4.13` LTS Nyata via GitHub Actions CI**  
+**Status Tahap 2:** **SIAP DIMULAI — Menunggu Persetujuan Eksplisit Pengguna**
 
-> Laporan ini memisahkan secara tegas hasil verifikasi yang **benar-benar dieksekusi di sandbox** (`PASS`) dari pengujian yang **belum dapat dieksekusi terhadap server Oracle MySQL 8.4.x LTS nyata** (`BLOCKED`). Tidak ada hasil pengujian database yang dipalsukan atau diubah secara manual.
+> Seluruh pemeriksaan runtime database dieksekusi pada **Oracle MySQL `8.4.13` LTS (`MySQL Community Server - GPL`)** nyata melalui service container resmi `mysql:8.4` di GitHub Actions CI. Tidak ada hasil pengujian database yang dipalsukan. Runtime preview Google AI Studio tetap tidak memiliki server MySQL lokal.
 
 ---
 
@@ -16,18 +16,13 @@
 | Backend | Node.js `v22.24.0` + Express `4.21.2` |
 | ORM / Driver / Migration | `drizzle-orm` `0.45.4` + `mysql2` `3.27.0` + `drizzle-kit` `0.31.11` |
 | Package Manager | Bun `1.4.5` (`bun.lock` frozen lockfile) |
-| Target Database | **Oracle MySQL `8.4.x` LTS** (bukan MariaDB, Percona, PostgreSQL, atau SQLite) |
+| Target & Actual Database | **Oracle MySQL `8.4.13` LTS** (`MySQL Community Server - GPL`) — bukan MariaDB, Percona, PostgreSQL, atau SQLite |
 
-### Kondisi Jaringan & Database Sandbox (Terukur Langsung)
-| Pemeriksaan | Hasil Aktual |
-|---|---|
-| Binary `mysql` / `mysqld` / `mariadb` / `docker` / `podman` | Tidak tersedia |
-| Env vars `DATABASE_URL` / `MYSQL_TEST_URL` | Tidak diatur (`NO_MYSQL_ENV_VARS`) |
-| TCP `127.0.0.1:3306` | `ECONNREFUSED` |
-| TCP `example.com:3306` | `TIMEOUT` (egress TCP port `3306` diblokir sandbox) |
-| TCP `registry.npmjs.org:443` | `OPEN` |
-
-**Kesimpulan Environment:** Live Oracle MySQL `8.4.x` LTS **tidak dapat dijangkau dari sandbox AI Studio**. Oleh karena itu seluruh pengujian runtime MySQL berstatus **`BLOCKED`**.
+### Lingkungan Eksekusi
+| Lingkungan | Kondisi | Peran |
+|---|---|---|
+| **Google AI Studio Build Mode** | Tidak ada binary `mysql`/`docker`, TCP `3306` diblokir | Workspace pengembangan utama, unit tests, typecheck, Vite build |
+| **GitHub Actions CI (`.github/workflows/mysql-gate.yml`)** | Official `mysql:8.4` service container (`ubuntu-latest`) | Gate integrasi live Oracle MySQL `8.4.13` LTS (Fresh Install + Upgrade Migration) |
 
 ---
 
@@ -35,27 +30,29 @@
 
 | Pemeriksaan | Perintah | Status | Detail Aktual |
 |---|---|---|---|
-| Clean frozen install | `bun install --frozen-lockfile` | **PASS** | `Checked 196 installs across 309 packages (no changes)` |
+| Clean frozen install | `bun install --frozen-lockfile` | **PASS** | Lulus di sandbox lokal & GitHub Actions CI (`runs/52947279364`) |
 | Override `esbuild` | `bun pm ls --all \| grep esbuild` | **PASS** | `esbuild@0.18.20` terhapus; `@esbuild-kit/core-utils` memakai `0.25.12`, Vite memakai `0.28.2` |
-| `drizzle-kit` CLI | `npx drizzle-kit --version` | **PASS** | `drizzle-kit: v0.31.11`, `drizzle-orm: v0.45.4` |
-| `vite` CLI & build | `npx vite --version` / `compile_applet` | **PASS** | `vite/8.4.6 linux-x64 node-v22.24.0`, build produksi sukses |
-| Dependency audit | `bun audit` | **PASS** | `No vulnerabilities found (checked 277 packages)` |
-| Workflow CI YAML | `.github/workflows/mysql-gate.yml` | **PASS** | Valid memuat `image: mysql:8.4`, `bun install --frozen-lockfile`, `bun audit`, `npm test`, `npm run lint`, `npm run build`, `npx drizzle-kit --version`, `npm run test:mysql-gate` |
+| `drizzle-kit` CLI | `bunx drizzle-kit --version` | **PASS** | `drizzle-kit: v0.31.11`, `drizzle-orm: v0.45.4` (terverifikasi lokal & CI) |
+| `vite` CLI & build | `bun run build` / `compile_applet` | **PASS** | `vite/8.4.6 linux-x64 node-v22.24.0`, build produksi sukses (lokal & CI) |
+| Unit & API tests | `bun run test` | **PASS** | **28/28 lulus** (termasuk regression test `0001_fix_referential_actions.sql` untuk `errno 1826`), lulus di lokal & CI |
+| Typecheck | `bun run lint` (`tsc --noEmit`) | **PASS** | Lulus di lokal & CI |
+| Dependency audit | `bun audit` | **PASS** | `No vulnerabilities found (checked 277 packages)` (lokal & CI) |
+| Workflow CI YAML | `.github/workflows/mysql-gate.yml` | **PASS** | Menggunakan `image: mysql:8.4`, perintah konsisten `bun`, `2>&1 \| tee`, `GITHUB_STEP_SUMMARY`, dan upload artifact `mysql-gate-report` |
 
 ---
 
-## 3. Hasil MySQL 8.4.x LTS Gate (`PASS 1/8` s.d. `8/8`)
+## 3. Hasil MySQL `8.4.13` LTS Gate (`PASS 1/8` s.d. `8/8`)
 
-| Gate | Pemeriksaan | Verifikasi Statis / Unit | Eksekusi Live Oracle MySQL 8.4.x |
+| Gate | Pemeriksaan | Verifikasi Statis / Unit | Eksekusi Live Oracle MySQL `8.4.13` LTS |
 |---|---|---|---|
-| 1/8 | Versi engine Oracle MySQL `8.4.x` LTS (tolak MariaDB, Percona, `<8.4`, `>=8.5`) | **PASS** (`mysqlGatePolicy.test.ts`) | **BLOCKED** (tidak ada server MySQL 8.4.x) |
-| 2/8 | Fresh install `database/schema_mysql_v2.sql` pada database kosong | **PASS** (audit statis DDL) | **BLOCKED** |
-| 3/8 | Exact **32** `BASE TABLE` terbentuk | **PASS** (32 `CREATE TABLE` terverifikasi statis) | **BLOCKED** |
-| 4/8 | Exact **28** composite tenant FKs (`organization_id`, ...) terdaftar | **PASS** (28 composite FK terverifikasi statis) | **BLOCKED** |
-| 5/8 | Seluruh **10 `CHECK` constraints** aktif menolak pelanggaran (`errno 3819`) | **PASS** (10 constraint terdaftar di `EXPECTED_CHECK_CONSTRAINTS` & bebas konflik ERROR 3823) | **BLOCKED** |
-| 6/8 | 3 Seed SQL idempotent 2x tanpa warning (`SHOW WARNINGS` = 0; `6 / 20 / 4 / 32` baris) | **PASS** (0 sintaks `VALUES(` tersisa pada ketiga file seed) | **BLOCKED** |
-| 7/8 | Two-connection `SELECT ... FOR UPDATE` row locking (`errno 1205`) | N/A (wajib InnoDB nyata) | **BLOCKED** |
-| 8/8 | Metadata `DELETE_RULE='RESTRICT'` & 6 uji runtime *unshadowed* (`errno 1451`) | **PASS** (6/6 constraint bernilai `RESTRICT` di `schemaData.ts` & `schema_mysql_v2.sql`) | **BLOCKED** |
+| 1/8 | Versi engine Oracle MySQL `8.4.x` LTS (tolak MariaDB, Percona, `<8.4`, `>=8.5`) | **PASS** (`mysqlGatePolicy.test.ts`) | **PASS** — `Oracle MySQL 8.4.13 LTS valid (MySQL Community Server - GPL)` |
+| 2/8 | Fresh install `database/schema_mysql_v2.sql` pada database kosong | **PASS** (audit statis DDL) | **PASS** |
+| 3/8 | Exact **32** `BASE TABLE` terbentuk | **PASS** | **PASS** — 32 tabel dibuat |
+| 4/8 | Exact **28** composite tenant FKs (`organization_id`, ...) terdaftar | **PASS** | **PASS** — 28 composite tenant FK terdaftar |
+| 5/8 | Seluruh **10 `CHECK` constraints** aktif menolak pelanggaran (`errno 3819`) | **PASS** | **PASS** — 10 CHECK terdaftar & aktif (`errno 3819`) |
+| 6/8 | 3 Seed SQL idempotent 2x tanpa warning (`SHOW WARNINGS` = 0; `6 / 20 / 4 / 32` baris) | **PASS** (0 sintaks `VALUES(`) | **PASS** — `6/20/4/32` baris akurat, 0 warning |
+| 7/8 | Two-connection `SELECT ... FOR UPDATE` row locking (`errno 1205`) | N/A (wajib InnoDB nyata) | **PASS** — lock contention terverifikasi (`errno 1205`) |
+| 8/8 | Metadata `DELETE_RULE='RESTRICT'` & 6 uji runtime *unshadowed* (`errno 1451`) | **PASS** | **PASS** — seluruh 6 FK `ON DELETE RESTRICT` lulus (`errno 1451`) |
 
 ---
 
@@ -63,9 +60,9 @@
 
 | Suite | Cakupan | Status Live | Catatan Transparansi |
 |---|---|---|---|
-| **Suite A — Fresh Installation** | `database/schema_mysql_v2.sql` pada database Oracle MySQL 8.4.x kosong | **BLOCKED** | Belum dijalankan pada server MySQL 8.4.x nyata |
-| **Suite B1 — Probe Raw v1.0** | `database/schema_mysql_v1.sql` apa adanya di Oracle MySQL 8.4.x (diharapkan `errno 3823`/`1830`) | **BLOCKED** | Belum dijalankan pada server MySQL 8.4.x nyata |
-| **Suite B2 — Upgrade Migration** | `database/migrations/0001_fix_referential_actions.sql` + verifikasi fixture & paritas 100% terhadap fresh v2.0 | **BLOCKED** | **Penting:** Baseline pra-migrasi yang dibuat oleh `buildPreMigrationV1Sql()` (`ON DELETE NO ACTION` pada 6 FK) adalah **simulasi kompatibilitas**, **bukan** database historis v1.0 yang pernah digunakan di produksi. File arsip `database/schema_mysql_v1.sql` di disk tetap tidak diubah. |
+| **Suite A — Fresh Installation** | `database/schema_mysql_v2.sql` pada database Oracle MySQL `8.4.13` LTS kosong | **PASS** | Seluruh `PASS 1/8` s.d. `PASS 8/8` lulus |
+| **Suite B1 — Probe Raw v1.0** | `database/schema_mysql_v1.sql` apa adanya di Oracle MySQL `8.4.13` LTS | **PASS** | Ditolak dengan `errno 1830` sesuai analisis ADR-001 |
+| **Suite B2 — Upgrade Migration** | `database/migrations/0001_fix_referential_actions.sql` + verifikasi fixture, 6 `DELETE_RULE = 'RESTRICT'` & paritas 100% terhadap fresh v2.0 | **PASS** | **Penting:** Baseline pra-migrasi dari `buildPreMigrationV1Sql()` (`ON DELETE NO ACTION` pada 6 FK) adalah **simulasi kompatibilitas**, **bukan** database historis v1.0 yang pernah digunakan di produksi. File arsip `database/schema_mysql_v1.sql` di disk tetap tidak diubah. |
 
 ---
 
@@ -78,6 +75,8 @@
 4. `audit_logs.fk_audit_org_member` (perbaikan ERROR 1830)
 5. `audit_logs.fk_audit_org_branch` (perbaikan ERROR 1830)
 6. `module_dependencies.fk_mod_dep_module` (perbaikan ERROR 3823)
+
+*(Catatan migrasi: pada `database/migrations/0001_fix_referential_actions.sql`, masing-masing pasangan `DROP FOREIGN KEY` dan `ADD CONSTRAINT` dipisah ke dua statement `ALTER TABLE` berbeda karena Oracle MySQL 8.4 menolak penggunaan ulang nama FK yang sama dalam satu `ALTER TABLE` dengan `ERROR 1826 / ER_FK_DUP_NAME`.)*
 
 ### 10 `CHECK` Constraints
 1. `module_dependencies.chk_module_dep_not_self`
@@ -93,11 +92,10 @@
 
 ---
 
-## 6. Seed SQL (Static Audit)
-- `database/seed_business_types.sql`: **6** baris target, row-alias `AS new_row`, 0 `VALUES(`.
-- `database/seed_modules.sql`: **20** modul + **4** dependensi + preset jenis usaha, row-alias `AS new_row` / derived subquery `AS src`, 0 `VALUES(`.
-- `database/seed_permissions.sql`: **32** permission codes, row-alias `AS new_row`, 0 `VALUES(`.
-- Verifikasi `SHOW WARNINGS = 0` pada Oracle MySQL 8.4.x live: **BLOCKED**.
+## 6. Seed SQL (Terverifikasi Live — Zero Warning)
+- `database/seed_business_types.sql`: **6** baris, row-alias `AS new_row`, 0 `VALUES(`, **2x idempotent, 0 warning**.
+- `database/seed_modules.sql`: **20** modul + **4** dependensi + preset jenis usaha, row-alias `AS new_row` / direct `JOIN`, 0 `VALUES(`, **2x idempotent, 0 warning**.
+- `database/seed_permissions.sql`: **32** permission codes, row-alias `AS new_row`, 0 `VALUES(`, **2x idempotent, 0 warning**.
 
 ---
 
@@ -105,7 +103,7 @@
 
 | Kontrol Keamanan | Status | Bukti |
 |---|---|---|
-| Tidak ada kredensial nyata tertanam | **PASS** | Pemindaian pola secret/private key bersih (`ZERO_DANGEROUS_PATTERNS`). `docker-compose.mysql.yml` & `drizzle.config.ts` wajib membaca `process.env`. *(Catatan: `.github/workflows/mysql-gate.yml` memakai password uji ephemeral `ci_ephemeral_root_only` khusus container CI sementara).* |
+| Tidak ada kredensial nyata tertanam | **PASS** | `docker-compose.mysql.yml` & `drizzle.config.ts` wajib membaca `process.env`. *(Catatan: `.github/workflows/mysql-gate.yml` memakai password uji ephemeral `ci_ephemeral_root_only` khusus container CI sementara).* |
 | Proteksi database sistem & production | **PASS** | `assertSafeTestDatabaseName()` memblokir `mysql`, `information_schema`, `performance_schema`, `sys`, karakter non-`[A-Za-z0-9_]`, serta nama mengandung token `prod` / `production` (termasuk `bizflow_production_db` dan `bizflow_prod_test`). |
 | Query terparameterisasi | **PASS** | Seluruh nilai runtime pada `scripts/verify_mysql_gate.ts` memakai placeholder `?` (`mysql2`). Nama database sementara hanya diinterpolasi setelah lolos allowlist regex ketat `[A-Za-z0-9_]+`. |
 | Konfigurasi koneksi DB | **PASS** | `drizzle.config.ts` & `verify_mysql_gate.ts` memvalidasi protokol `mysql:`/`mysql2:`, menggunakan `timezone: 'Z'` (UTC), dan menolak jalan tanpa env var. `.env.example` memakai placeholder tanpa rahasia. |
@@ -114,21 +112,55 @@
 
 ---
 
-## 8. Batasan Pengujian yang Masih Tersisa
-1. **Oracle MySQL 8.4.x Live Gate (`BLOCKED`):** Harus dijalankan di mesin lokal Windows/Linux (`docker-compose.mysql.yml` / native MySQL 8.4), VPS, atau GitHub Actions CI (`.github/workflows/mysql-gate.yml`) menggunakan `npm run test:mysql-gate`.
-2. **Database Historis v1.0 Nyata:** Belum pernah ada deployment v1.0 produksi; pengujian migrasi Suite B menggunakan simulasi kompatibilitas (`ON DELETE NO ACTION` pada 6 FK).
-3. **Integritas Lintas Kolom `sales` (`warehouse.branch_id = sales.branch_id`):** Masih dicatat sebagai aturan validasi transaksi service layer / kandidat penyempurnaan skema di tahap mendatang (lihat ADR-001 §C.5).
+## 8. Bukti Eksekusi GitHub Actions CI (Hijau 100%)
 
-## 9. Workflow Resmi: Google AI Studio Build Mode + GitHub Actions CI
-- **Development environment utama:** Google AI Studio Build Mode (runtime preview **bukan** server MySQL lokal).
-- **Sinkronisasi kode:** Repository GitHub dua arah melalui panel GitHub di AI Studio (`.gitignore` mengecualikan `.env*` dan `.playwright-cli/`).
-- **Deployment:** **Ditahan** — belum ada deployment Cloud Run maupun pembuatan database cloud berbayar sampai gate & security testing lulus serta konfigurasi biaya disetujui.
-- **Bukti gate GitHub Actions (belum tersedia hingga run selesai):**
-  - **Workflow Run URL:** `BLOCKED — menunggu sinkronisasi GitHub & eksekusi workflow`
-  - **Commit SHA:** `BLOCKED — menunggu commit teruji di GitHub`
-  - **Output `[PASS 1/8]`–`[PASS 8/8]`, `[PASS UPGRADE-B1]`, `[PASS UPGRADE-B2]`:** `BLOCKED`
+- **Workflow Run URL:** `https://github.com/danarprastika/BizFlow/actions/runs/52947279364`
+- **Job URL:** `https://github.com/danarprastika/BizFlow/actions/runs/52947279364/job/163927874279`
+- **Commit SHA:** `2e1246e0b773dd8e6011e05770b1f8cbd5b66945`
+- **Branch / Ref:** `main`
+- **Status Job:** `success` (durasi total `38s`)
+- **MySQL Gate Step Result:** `success`
+- **Annotations:** `1 warning` non-blocking pada halaman job GitHub Actions (panel annotation tidak diperluas pada tangkapan layar).
 
-### Langkah Membuka Gate Tahap 2
-1. Hubungkan/sinkronkan proyek ini ke repository GitHub Anda melalui tombol GitHub di AI Studio.
-2. Pastikan branch `main` (atau Pull Request) memicu workflow **`.github/workflows/mysql-gate.yml`** (juga tersedia tombol manual **Run workflow** via `workflow_dispatch`).
-3. Setelah workflow selesai hijau, salin **Workflow Run URL**, **Commit SHA**, dan output dari **Job Summary / `mysql-gate-report`** ke sini agar laporan ini diperbarui sebelum menyetujui **Tahap 2: Identity, Authentication & Tenant Foundation**.
+### Output Aktual Gate (`mysql-gate summary`)
+```text
+$ tsx scripts/verify_mysql_gate.ts
+[PASS 1/8] Oracle MySQL 8.4.13 LTS valid (MySQL Community Server - GPL).
+[PASS 2/8] Fresh install database/schema_mysql_v2.sql berhasil dieksekusi.
+[PASS 3/8] Seluruh 32 tabel berhasil dibuat.
+[PASS 4/8] Seluruh 28 composite tenant FK terdaftar.
+[INFO] Menjalankan seed database/seed_business_types.sql (run 1)...
+[INFO] Menjalankan seed database/seed_business_types.sql (run 2)...
+[INFO] Menjalankan seed database/seed_modules.sql (run 1)...
+[INFO] Menjalankan seed database/seed_modules.sql (run 2)...
+[INFO] Menjalankan seed database/seed_permissions.sql (run 1)...
+[INFO] Menjalankan seed database/seed_permissions.sql (run 2)...
+[PASS 6/8] Ketiga seed SQL idempotent 2x tanpa warning MySQL (6/20/4/32 baris akurat).
+[PASS 5/8] Seluruh 10 CHECK constraints terdaftar dan aktif menolak pelanggaran (errno 3819).
+[PASS 7/8] SELECT ... FOR UPDATE lock contention terverifikasi (errno 1205).
+[PASS 8/8] Metadata & uji runtime unshadowed untuk seluruh 6 FK ON DELETE RESTRICT lulus (errno 1451).
+[PASS UPGRADE-B1] Raw schema_mysql_v1.sql ditolak sesuai temuan ADR-001 (errno 1830).
+[INFO] Menjalankan seed database/seed_business_types.sql (run 1)...
+[INFO] Menjalankan seed database/seed_business_types.sql (run 2)...
+[INFO] Menjalankan seed database/seed_modules.sql (run 1)...
+[INFO] Menjalankan seed database/seed_modules.sql (run 2)...
+[INFO] Menjalankan seed database/seed_permissions.sql (run 1)...
+[INFO] Menjalankan seed database/seed_permissions.sql (run 2)...
+[PASS UPGRADE-B2] Migration 0001_fix_referential_actions.sql sukses; data fixture utuh, seluruh 6 FK RESTRICT & paritas 100% dengan fresh v2.0 (32 tabel, 28 composite FK, 10 CHECK, seluruh kolom).
+
+DATABASE GATE PASSED (Fresh Install + Upgrade Migration) — Siap melanjutkan ke Tahap 2.
+```
+
+### Riwayat Perbaikan CI Menuju Hijau
+1. **Run `52944330224` (`46474862`):** `CHECK chk_payments_amount_pos` gagal karena uji `INSERT INTO payments` di `verify_mysql_gate.ts` belum menyertakan kolom wajib `paid_at` (`errno 1364`). Diperbaiki dengan menambahkan `paid_at = UTC_TIMESTAMP(6)` dan redirect `2>&1 | tee` pada workflow.
+2. **Run `52946275242` (`ca00cc67`):** Seluruh Suite A (`PASS 1/8`–`8/8`) + `UPGRADE-B1` lulus; `UPGRADE-B2` gagal karena `0001_fix_referential_actions.sql` menggabungkan `DROP FOREIGN KEY` dan `ADD CONSTRAINT` bernama sama dalam satu `ALTER TABLE` (`errno 1826 / ER_FK_DUP_NAME`). Diperbaiki dengan memisah keenam pasangan menjadi 12 `ALTER TABLE` terpisah + regression test di `mysqlGatePolicy.test.ts` + pengecekan metadata pasca-migrasi keenam FK `RESTRICT`.
+3. **Run `52947279364` (`2e1246e0`):** **SELURUH STEP HIJAU (`success`)**.
+
+---
+
+## 9. Catatan & Batasan yang Tetap Dicatat
+1. **Database Historis v1.0 Nyata:** Belum pernah ada deployment v1.0 produksi; pengujian migrasi `UPGRADE-B2` menggunakan simulasi kompatibilitas (`ON DELETE NO ACTION` pada 6 FK) yang dihasilkan `buildPreMigrationV1Sql()`.
+2. **Integritas Lintas Kolom `sales` (`warehouse.branch_id = sales.branch_id`):** Tetap dicatat sebagai aturan validasi transaksi service layer / kandidat penyempurnaan skema di tahap mendatang (lihat ADR-001 §C.5).
+3. **GitHub Actions Annotation (`1 warning`):** Non-blocking pada run `52947279364`; detail teks tidak diperluas pada tangkapan layar sehingga tidak disimpulkan tanpa pemeriksaan langsung.
+4. **Deployment:** **Ditahan** — belum ada deployment Cloud Run maupun pembuatan database cloud berbayar tanpa persetujuan eksplisit pengguna.
+5. **Tahap 2 (`Identity, Authentication & Tenant Foundation`):** Seluruh hard gate database telah terpenuhi; **menunggu persetujuan pengguna untuk mulai implementasi Tahap 2**.

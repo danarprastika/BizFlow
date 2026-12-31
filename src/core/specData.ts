@@ -164,16 +164,16 @@ export const ROADMAP_ITEMS: RoadmapItem[] = [
   },
   {
     stage: 2,
-    dateWindow: 'Tahap 2 (MySQL Gate)',
+    dateWindow: 'Tahap 2 (Milestone 1 Aktif)',
     priority: 'P0',
     title: 'Identity, Auth & Tenant Foundation',
     deliverables: [
-      'User registration, login, logout, password hashing (Argon2id/scrypt)',
-      'Server-side sessions, email verification & password recovery',
-      'Organizations, multi-workspace, memberships & default roles/permissions',
-      'Cross-tenant isolation integration tests via MySQL 8.4 LTS',
+      'Drizzle ORM schema 32 tabel + Argon2id, CSRF, rate limit & session rotation (M1)',
+      'Organization registration, multi-workspace & append-only audit logs (M2)',
+      'RBAC middleware, tenant isolation & branch-level access (M3)',
+      'Member invitations & integration tests di Oracle MySQL 8.4 LTS CI (M4)',
     ],
-    gate: '8 kriteria scripts/verify_mysql_gate.ts lulus di MySQL 8.4 LTS nyata',
+    gate: 'DB gate lulus (runs/52947279364); integrasi M1–M4 wajib lulus di MySQL 8.4 LTS CI',
     status: 'Pending Gate',
   },
   {
@@ -342,5 +342,9 @@ export const REPO_STRUCTURE: RepoNode[] = [
   { path: 'src/components/', kind: 'dir', purpose: 'Antarmuka Stage 1 Workbench (Overview, Analysis, Database, Access Guard, Roadmap)', stage1State: 'Created' },
   { path: '.env.example', kind: 'file', purpose: 'Template environment variables tanpa kredensial', stage1State: 'Created' },
   { path: 'README.md', kind: 'file', purpose: 'Dokumentasi Opsi C, perintah uji & status MySQL gate', stage1State: 'Created' },
-  { path: 'src/server/modules/ (Tahap 2+)', kind: 'dir', purpose: 'Auth, tenant, onboarding, team & core operations (menunggu MySQL gate)', stage1State: 'Blocked (Stack Gate)' },
+  { path: 'src/db/', kind: 'dir', purpose: 'Drizzle ORM schema (32 tabel v2.0) & typed mysql2 pool client', stage1State: 'Created' },
+  { path: 'src/server/security/', kind: 'dir', purpose: 'Argon2id hashing, SHA-256 tokens, HMAC CSRF, secure cookies & rate limiter', stage1State: 'Created' },
+  { path: 'src/server/modules/auth/', kind: 'dir', purpose: 'Stage 2 M1 Identity, Auth, Email Verification, Password Reset & Session API', stage1State: 'Created' },
+  { path: 'scripts/verify_stage2_m1_mysql.ts', kind: 'file', purpose: 'Test integrasi Stage 2 M1 terhadap Oracle MySQL 8.4 LTS nyata di CI', stage1State: 'Created' },
+  { path: 'docs/STAGE_2_PLAN.md', kind: 'file', purpose: 'Rencana implementasi Stage 2 (4 milestone)', stage1State: 'Created' },
 ];

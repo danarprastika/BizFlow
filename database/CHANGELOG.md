@@ -1,9 +1,12 @@
 # BizFlow Database Changelog
 
 ## v2.0 — 31 Desember 2026 (Target: MySQL 8.4 LTS)
-**Status:** Disetujui — siap dieksekusi pada MySQL 8.4 LTS gate.  
+**Status:** **LULUS (`PASS`)** pada **Oracle MySQL `8.4.13` LTS** nyata via GitHub Actions CI ([`runs/52947279364`](https://github.com/danarprastika/BizFlow/actions/runs/52947279364), commit `2e1246e0b773dd8e6011e05770b1f8cbd5b66945`).  
 **File:** `database/schema_mysql_v2.sql` + `database/migrations/0001_fix_referential_actions.sql`  
-**Invarian terjaga:** **32 tabel**, **28 composite tenant foreign keys**, seluruh **`CHECK` constraints**, tidak ada tabel/relasi yang dihapus.
+**Invarian terjaga:** **32 tabel**, **28 composite tenant foreign keys**, **10 `CHECK` constraints**, tidak ada tabel/relasi yang dihapus.
+
+### Catatan Migrasi `0001_fix_referential_actions.sql`
+- Setiap pasangan `DROP FOREIGN KEY` dan `ADD CONSTRAINT` dengan nama yang sama dipisah menjadi dua statement `ALTER TABLE` terpisah (12 statement total) karena Oracle MySQL 8.4 menolak penggunaan ulang nama FK dalam satu `ALTER TABLE` (`ERROR 1826 / ER_FK_DUP_NAME`).
 
 ### Perubahan Aksi Referensial (6 Perubahan yang Disetujui)
 | # | Tabel | Constraint | v1.0 | v2.0 | Alasan |

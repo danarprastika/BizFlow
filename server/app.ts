@@ -18,6 +18,9 @@ import type {
   HealthPayload,
   RoleCode,
 } from '../src/core/types';
+import type { BizFlowDb } from '../src/db/client';
+import { createAuthRouter } from '../src/server/modules/auth/authRoutes';
+import { AuthService, type AuthMailSink } from '../src/server/modules/auth/authService';
 
 const ROOT_DIR = path.resolve(process.cwd());
 const STARTED_AT = Date.now();
@@ -64,7 +67,17 @@ const ALLOWED_ARTIFACTS: Record<
   'DATABASE_RELEASE_READINESS.md': {
     relPath: 'docs/DATABASE_RELEASE_READINESS.md',
     category: 'Architecture Doc',
-    description: 'Laporan kesiapan rilis database v2.0, hasil audit & status BLOCKED gate live MySQL 8.4.x.',
+    description: 'Laporan kesiapan rilis database v2.0 — PASS di Oracle MySQL 8.4.13 LTS (runs/52947279364).',
+  },
+  'STAGE_2_PLAN.md': {
+    relPath: 'docs/STAGE_2_PLAN.md',
+    category: 'Architecture Doc',
+    description: 'Rencana implementasi Stage 2 (Identity, Auth & Tenant Foundation) dalam 4 milestone.',
+  },
+  'STAGE_2_MILESTONE_1_REPORT.md': {
+    relPath: 'docs/STAGE_2_MILESTONE_1_REPORT.md',
+    category: 'Architecture Doc',
+    description: 'Laporan verifikasi lokal & status CI integrasi MySQL 8.4 LTS untuk Stage 2 Milestone 1.',
   },
   'MYSQL_GATE_GUIDE.md': {
     relPath: 'docs/MYSQL_GATE_GUIDE.md',
@@ -138,10 +151,28 @@ function resolveSafeArtifactPath(name: string): string | null {
   return fs.existsSync(resolved) ? resolved : null;
 }
 
-export function createApp() {
+export interface CreateAppOptions {
+  db?: BizFlowDb;
+  authMailSink?: AuthMailSink;
+  csrfSecret?: string;
+  loginMaxPerWindow?: number;
+  authMaxPerWindow?: number;
+  rateWindowMs?: number;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
+
+  const envSecret = (process.env.SECRET_KEY ?? '').trim();
+  const csrfSecret =
+    options.csrfSecret ||
+    (envSecret && !envSecret.includes('replace-with')
+      ? envSecret
+      : crypto.randomBytes(32).toString('hex'));
+
+  const authService = options.db ? new AuthService(options.db, options.authMailSink) : null;
 
   // Baseline security headers & correlation request ID
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -155,6 +186,18 @@ export function createApp() {
     next();
   });
 
+  // Stage 2 Milestone 1 — Identity, Authentication & Session routes
+  app.use(
+    '/api/auth',
+    createAuthRouter({
+      authService,
+      csrfSecret,
+      loginMaxPerWindow: options.loginMaxPerWindow,
+      authMaxPerWindow: options.authMaxPerWindow,
+      rateWindowMs: options.rateWindowMs,
+    })
+  );
+
   app.get('/api/health', (_req: Request, res: Response) => {
     const dbUrl = (process.env.DATABASE_URL ?? '').trim();
     const isDbConfigured =
@@ -163,18 +206,18 @@ export function createApp() {
     const payload: HealthPayload = {
       status: isDbConfigured ? 'ok' : 'degraded',
       service: 'bizflow-stage1-workbench',
-      stage: 'Stage 1 — Repository, Analysis & Environment',
+      stage: 'Stage 2 M1 — Identity, Auth & Session Foundation',
       runtime: `Node.js ${process.version} / Express`,
       timestampUtc: new Date().toISOString(),
       uptimeSeconds: Math.floor((Date.now() - STARTED_AT) / 1000),
       requestId: String(res.locals.requestId ?? ''),
       database: {
-        targetEngine: 'MySQL 8.4 LTS (InnoDB) — Opsi C Disetujui',
-        configured: isDbConfigured,
-        connected: false,
-        detail: isDbConfigured
-          ? 'DATABASE_URL tersedia, namun koneksi MySQL 8.4 LTS belum diverifikasi dari container ini.'
-          : 'Egress TCP 3306 diblokir & MySQL lokal tidak ada. Jalankan npm run test:mysql-gate di lokal/VPS/CI.',
+        targetEngine: 'Oracle MySQL 8.4.x LTS (InnoDB) — Verified CI',
+        configured: isDbConfigured || Boolean(options.db),
+        connected: Boolean(options.db),
+        detail: options.db
+          ? 'Terhubung ke Oracle MySQL 8.4 LTS melalui Drizzle ORM + mysql2.'
+          : 'Skema v2.0 lulus CI (runs/52947279364). Runtime preview ini tidak memiliki server MySQL lokal.',
       },
       environmentChecks: {
         nodeVersion: process.version,
