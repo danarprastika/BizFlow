@@ -95,9 +95,11 @@ export function RoadmapSecurityView({
                         className={
                           item.status === 'Done'
                             ? 'text-emerald-700'
-                            : item.status === 'Pending Gate'
-                              ? 'text-amber-700'
-                              : 'text-slate-500'
+                            : item.status === 'In Progress'
+                              ? 'text-blue-700'
+                              : item.status === 'Pending Gate'
+                                ? 'text-amber-700'
+                                : 'text-slate-500'
                         }
                       >
                         {item.status}

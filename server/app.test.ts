@@ -180,3 +180,29 @@ test('Stage 2 M2 enforces startup guards, CSRF on org/workspace routes, and no a
     }
   });
 });
+
+test('Stage 2 M3 tenant routes enforce CSRF, fail closed with 503 without DB, and expose no audit mutations', async () => {
+  await withServer(async (baseUrl) => {
+    const branchesNoDb = await fetch(`${baseUrl}/api/tenant/branches`);
+    assert.equal(branchesNoDb.status, 503);
+
+    const noCsrfBranch = await fetch(`${baseUrl}/api/tenant/branches`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'JKT-01', name: 'Jakarta' }),
+    });
+    assert.equal(noCsrfBranch.status, 403);
+
+    const noCsrfRole = await fetch(`${baseUrl}/api/tenant/members/1/role`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roleCode: 'ADMIN' }),
+    });
+    assert.equal(noCsrfRole.status, 403);
+
+    for (const method of ['PUT', 'PATCH', 'DELETE']) {
+      const res = await fetch(`${baseUrl}/api/tenant/audit-logs/1`, { method });
+      assert.equal(res.status, 404);
+    }
+  });
+});

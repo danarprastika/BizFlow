@@ -26,6 +26,8 @@ import {
   createWorkspacesRouter,
 } from '../src/server/modules/organizations/orgRoutes';
 import { OrganizationService } from '../src/server/modules/organizations/orgService';
+import { createTenantRouter } from '../src/server/modules/tenant/tenantRoutes';
+import { TenantService } from '../src/server/modules/tenant/tenantService';
 import { resolveEmailAdapterFromEnv } from '../src/server/security/emailAdapter';
 import { assertProductionSecurityConfig } from '../src/server/security/runtimeConfig';
 
@@ -89,7 +91,12 @@ const ALLOWED_ARTIFACTS: Record<
   'STAGE_2_MILESTONE_2_REPORT.md': {
     relPath: 'docs/STAGE_2_MILESTONE_2_REPORT.md',
     category: 'Architecture Doc',
-    description: 'Laporan verifikasi lokal & status CI integrasi MySQL 8.4 LTS untuk Stage 2 Milestone 2.',
+    description: 'Laporan verifikasi Stage 2 Milestone 2 — PASS di Oracle MySQL 8.4.13 LTS (runs/52962004418).',
+  },
+  'STAGE_2_MILESTONE_3_REPORT.md': {
+    relPath: 'docs/STAGE_2_MILESTONE_3_REPORT.md',
+    category: 'Architecture Doc',
+    description: 'Laporan implementasi & status CI integrasi MySQL 8.4 LTS untuk Stage 2 Milestone 3.',
   },
   'MYSQL_GATE_GUIDE.md': {
     relPath: 'docs/MYSQL_GATE_GUIDE.md',
@@ -190,6 +197,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const mailAdapter = options.authMailSink ?? resolveEmailAdapterFromEnv(effectiveEnv);
   const authService = options.db ? new AuthService(options.db, mailAdapter) : null;
   const orgService = options.db ? new OrganizationService(options.db) : null;
+  const tenantService = options.db ? new TenantService(options.db) : null;
 
   // Baseline security headers & correlation request ID
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -233,6 +241,17 @@ export function createApp(options: CreateAppOptions = {}) {
     })
   );
 
+  // Stage 2 Milestone 3 — Tenant Isolation, RBAC Middleware & Branch-Level Access
+  app.use(
+    '/api/tenant',
+    createTenantRouter({
+      db: options.db ?? null,
+      authService,
+      tenantService,
+      csrfSecret,
+    })
+  );
+
   app.get('/api/health', (_req: Request, res: Response) => {
     const dbUrl = (process.env.DATABASE_URL ?? '').trim();
     const isDbConfigured =
@@ -241,7 +260,7 @@ export function createApp(options: CreateAppOptions = {}) {
     const payload: HealthPayload = {
       status: isDbConfigured ? 'ok' : 'degraded',
       service: 'bizflow-stage1-workbench',
-      stage: 'Stage 2 M2 — Org, Multi-Workspace & Audit',
+      stage: 'Stage 2 M3 — Tenant Isolation, RBAC & Branch Access',
       runtime: `Node.js ${process.version} / Express`,
       timestampUtc: new Date().toISOString(),
       uptimeSeconds: Math.floor((Date.now() - STARTED_AT) / 1000),

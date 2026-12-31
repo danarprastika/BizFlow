@@ -1,9 +1,9 @@
 # BizFlow — Stage 2 Milestone 2 Report
 **Scope:** Auth Hardening, Organization Registration, Multi-Workspace Switching & Append-Only Audit Logging  
-**Status Keseluruhan:** `IMPLEMENTED LOCALLY — PENDING CI` (menunggu hasil run GitHub Actions pada Oracle MySQL `8.4.x` LTS)  
-**Baseline Disetujui Sebelumnya:**
-- Database Gate: [`runs/52947279364`](https://github.com/danarprastika/BizFlow/actions/runs/52947279364) (`2e1246e0b773dd8e6011e05770b1f8cbd5b66945`) — `PASS`
-- Stage 2 Milestone 1: [`runs/52957227154`](https://github.com/danarprastika/BizFlow/actions/runs/52957227154) (`c7d029c078fe8c7293519c77827f1bc221b0baf6`) — `PASS (11/11)`
+**Status Keseluruhan:** `PASS` — terverifikasi penuh pada Oracle MySQL `8.4.13` LTS di GitHub Actions CI  
+**Bukti Validasi CI:**
+- Workflow Run: [`#52962004418`](https://github.com/danarprastika/BizFlow/actions/runs/52962004418) (commit `e973284f6c4aeec353904ef14f2eee5cf0c79866`, branch `main`) — **Database Gate `PASS`, Stage 2 M1 `11/11 PASS`, Stage 2 M2 `11/11 PASS`**
+- Baseline Sebelumnya: Database Gate [`runs/52947279364`](https://github.com/danarprastika/BizFlow/actions/runs/52947279364) (`2e1246e0b773dd8e6011e05770b1f8cbd5b66945`), Stage 2 M1 [`runs/52957227154`](https://github.com/danarprastika/BizFlow/actions/runs/52957227154) (`c7d029c078fe8c7293519c77827f1bc221b0baf6`)
 
 ---
 
@@ -55,9 +55,9 @@
 | Dependency audit (`bun audit`) | Lokal AI Studio | `PASS` (0 kerentanan dilaporkan) |
 | Unit & API tests (`bun run test`) | Lokal AI Studio | `PASS` (`50/50`) |
 | Typecheck & Vite build (`tsc --noEmit`, `vite build`) | Lokal AI Studio | `PASS` |
-| Real Oracle MySQL `8.4.x` LTS Database Gate | GitHub Actions CI | `PASS` pada `runs/52957227154` (akan dijalankan ulang pada push berikutnya) |
-| Stage 2 M1 Auth Integration (`11/11`) | GitHub Actions CI | `PASS` pada `runs/52957227154` (akan dijalankan ulang pada push berikutnya) |
-| **Stage 2 M2 Org, Multi-Workspace & Audit Integration (`11/11`)** | **GitHub Actions CI (`mysql:8.4`)** | **`PENDING CI`** — script `bun run test:stage2-m2-mysql` sudah terintegrasi di `.github/workflows/mysql-gate.yml` |
+| Real Oracle MySQL `8.4.13` LTS Database Gate (`8/8` + `UPGRADE-B1/B2`) | GitHub Actions CI | `PASS` pada [`runs/52962004418`](https://github.com/danarprastika/BizFlow/actions/runs/52962004418) |
+| Stage 2 M1 Auth Integration (`11/11`) | GitHub Actions CI | `PASS` pada [`runs/52962004418`](https://github.com/danarprastika/BizFlow/actions/runs/52962004418) |
+| **Stage 2 M2 Org, Multi-Workspace & Audit Integration (`11/11`)** | **GitHub Actions CI (`mysql:8.4`)** | **`PASS (11/11)`** pada [`runs/52962004418`](https://github.com/danarprastika/BizFlow/actions/runs/52962004418) |
 
 ### Daftar Skenario Real MySQL `scripts/verify_stage2_m2_mysql.ts`
 1. `M2-1`: Verifikasi Oracle MySQL `8.4.x` LTS & seed katalog `permissions`.
@@ -75,6 +75,5 @@
 ---
 
 ## 4. Langkah Berikutnya
-1. Sinkronkan perubahan lokal ke repository GitHub branch `main`.
-2. Biarkan workflow `.github/workflows/mysql-gate.yml` berjalan terhadap Oracle MySQL `8.4` nyata.
-3. Setelah **Database Gate**, **Stage 2 M1**, dan **Stage 2 M2** seluruhnya `success`, perbarui status laporan ini menjadi `PASS` dan tunggu persetujuan eksplisit sebelum memulai Milestone 3.
+- Stage 2 Milestone 2 **selesai dan lulus penuh di Oracle MySQL `8.4.13` LTS CI** ([`runs/52962004418`](https://github.com/danarprastika/BizFlow/actions/runs/52962004418)).
+- Menunggu persetujuan resmi pengguna sebelum memulai **Stage 2 — Milestone 3** (Tenant Isolation, RBAC Middleware & Branch-Level Access).

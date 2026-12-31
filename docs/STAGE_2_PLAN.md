@@ -37,7 +37,7 @@ Setiap milestone menghasilkan: source code modular, automated unit tests (lokal)
 
 ---
 
-### Milestone 2 — Auth Hardening, Organization Registration, Multi-Workspace & Append-Only Audit Logging *(`PENDING CI` — Lokal Selesai)*
+### Milestone 2 — Auth Hardening, Organization Registration, Multi-Workspace & Append-Only Audit Logging *(`PASS` — CI [`runs/52962004418`](https://github.com/danarprastika/BizFlow/actions/runs/52962004418), `e973284f`)*
 - **Auth Hardening:** Startup production fail-fast (`SESSION_COOKIE_SECURE=false` & `SECRET_KEY` lemah/kosong ditolak), akun `pending`/unverified diblokir membuat organisasi (`403 EMAIL_NOT_VERIFIED`), email delivery adapter (`memory-test-sink`, `disabled`, HTTPS webhook & validasi SMTP), dokumentasi batas single-instance `MemoryRateLimiter` + rencana shared `RateLimitStore`, dan perluasan redaksi kunci sensitif (`csrf`, `bearer`).
 - `POST /api/organizations`: Registrasi organisasi atomik (verifikasi `business_types`, insert `organizations`, seed 8 default `roles` & `role_permissions` dari tabel global `permissions`, insert creator sebagai `OWNER` dengan `all_branches` di `organization_members`, set `user_sessions.active_org_id`, catat `audit_logs`).
 - `GET /api/workspaces`, `GET /api/workspaces/current`, `POST /api/workspaces/switch`: Verifikasi live membership & status organisasi server-side, bersihkan `active_org_id` bila akses hilang (`403 WORKSPACE_ACCESS_REVOKED`), tolak non-member (`403`), catat `audit_logs`.
@@ -46,12 +46,12 @@ Setiap milestone menghasilkan: source code modular, automated unit tests (lokal)
 
 ---
 
-### Milestone 3 — Tenant Isolation, RBAC Middleware & Branch-Level Access
+### Milestone 3 — Tenant Isolation, RBAC Middleware & Branch-Level Access *(`APPROVED / READY TO START — PENDING CI`)*
 - Middleware berantai `requireAuth` → `requireActiveWorkspace` (tolak spoofing `organization_id`) → `requirePermission` → `requireBranchAccess`.
-- Endpoint `GET/POST /api/tenant/branches` (dasar manajemen cabang tenant untuk pengujian isolasi cabang; belum masuk operasional penjualan/inventaris).
-- Endpoint `GET /api/tenant/roles` & `GET /api/tenant/members` (read/manage role dengan proteksi `OWNER`).
-- Endpoint `GET /api/tenant/audit-logs` (`audit.view` scoped by org & branch).
-- **Tests (live Oracle MySQL 8.4):** Dua organisasi terpisah (`Org A` vs `Org B`), tolak manipulasi `organization_id` (`403`), tolak ID resource lintas tenant (`404`), tolak akses cabang tidak ditugaskan (`403`), role berbeda menghasilkan izin berbeda (`403` vs `200`).
+- Endpoint `GET/POST /api/tenant/branches`, `GET /api/tenant/branches/:branchId`, `PATCH /api/tenant/branches/:branchId` (dasar manajemen cabang tenant untuk pengujian isolasi cabang; belum masuk operasional penjualan/inventaris).
+- Endpoint `GET /api/tenant/roles`, `GET /api/tenant/members`, `PATCH /api/tenant/members/:memberId/role`, `PUT /api/tenant/members/:memberId/branches` (manajemen role & branch scope dengan proteksi ketat role `OWNER`).
+- Endpoint `GET /api/tenant/audit-logs` (`audit.view` scoped ketat oleh `organization_id` dan `branch_id` bagi `assigned_branches`).
+- **Tests (live Oracle MySQL 8.4):** Dua organisasi terpisah (`Org A` vs `Org B`), tolak manipulasi `organization_id` (`403`), tolak ID resource lintas tenant (`404`), tolak akses cabang tidak ditugaskan (`403`), role berbeda menghasilkan izin berbeda (`403` vs `200`), proteksi `OWNER`, organisasi/membership nonaktif ditolak, dan audit log tenant-scoped.
 
 ---
 

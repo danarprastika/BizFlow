@@ -80,6 +80,15 @@ jobs:
           set -o pipefail
           bun run test:stage2-m2-mysql 2>&1 | tee stage2-m2-output.txt
 
+      - name: Run Stage 2 Milestone 3 Tenant Isolation, RBAC & Branch Access tests (Oracle MySQL 8.4.x LTS)
+        id: stage2_m3
+        shell: bash
+        env:
+          MYSQL_TEST_URL: mysql://root:ci_ephemeral_root_only@127.0.0.1:3306/bizflow_gate_test
+        run: |
+          set -o pipefail
+          bun run test:stage2-m3-mysql 2>&1 | tee stage2-m3-output.txt
+
       - name: Write gate summary (URL, commit SHA & full PASS output)
         if: always()
         shell: bash
@@ -92,6 +101,7 @@ jobs:
             echo "- **MySQL Gate Step Result:** \`${{ steps.mysql_gate.outcome }}\`"
             echo "- **Stage 2 M1 Auth Integration Result:** \`${{ steps.stage2_m1.outcome }}\`"
             echo "- **Stage 2 M2 Org & Audit Integration Result:** \`${{ steps.stage2_m2.outcome }}\`"
+            echo "- **Stage 2 M3 Tenant & RBAC Integration Result:** \`${{ steps.stage2_m3.outcome }}\`"
             echo ""
             echo "### Gate Output"
             echo '```text'
@@ -119,6 +129,15 @@ jobs:
               echo "(stage2-m2-output.txt belum dihasilkan)"
             fi
             echo '```'
+            echo ""
+            echo "### Stage 2 Milestone 3 Output"
+            echo '```text'
+            if [ -f stage2-m3-output.txt ]; then
+              cat stage2-m3-output.txt
+            else
+              echo "(stage2-m3-output.txt belum dihasilkan)"
+            fi
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload gate report artifact
@@ -130,4 +149,5 @@ jobs:
             mysql-gate-output.txt
             stage2-m1-output.txt
             stage2-m2-output.txt
+            stage2-m3-output.txt
           if-no-files-found: ignore

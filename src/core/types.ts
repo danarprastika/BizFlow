@@ -67,7 +67,7 @@ export interface RoadmapItem {
   title: string;
   deliverables: string[];
   gate: string;
-  status: 'Done' | 'Pending Gate' | 'Planned' | 'Post-MVP';
+  status: 'Done' | 'In Progress' | 'Pending Gate' | 'Planned' | 'Post-MVP';
 }
 
 export interface SecurityRisk {
