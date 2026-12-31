@@ -56,7 +56,7 @@ jobs:
           MYSQL_TEST_URL: mysql://root:ci_ephemeral_root_only@127.0.0.1:3306/bizflow_gate_test
         run: |
           set -o pipefail
-          bun run test:mysql-gate | tee mysql-gate-output.txt
+          bun run test:mysql-gate 2>&1 | tee mysql-gate-output.txt
 
       - name: Write gate summary (URL, commit SHA & full PASS output)
         if: always()

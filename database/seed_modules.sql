@@ -51,21 +51,18 @@ JOIN modules d ON (
 ON DUPLICATE KEY UPDATE
     is_required = 1;
 
--- Business type presets (using derived source alias for zero deprecation warnings in MySQL 8.4)
+-- Business type presets (direct JOIN reference; zero deprecation warnings in MySQL 8.4)
 INSERT INTO business_type_module_presets (business_type_id, module_id, default_enabled, sort_order)
-SELECT src.business_type_id, src.module_id, src.default_enabled, src.sort_order
-FROM (
-    SELECT bt.id AS business_type_id, m.id AS module_id, 1 AS default_enabled, m.sort_order
-    FROM business_types bt
-    JOIN modules m ON (
-        (bt.code = 'RETAIL'        AND m.code IN ('CATALOG','SALES','CUSTOMERS','WAREHOUSES','INVENTORY','REPORTS')) OR
-        (bt.code = 'FNB'           AND m.code IN ('CATALOG','SALES','CUSTOMERS','SUPPLIERS','WAREHOUSES','INVENTORY','REPORTS')) OR
-        (bt.code = 'DISTRIBUTOR'   AND m.code IN ('CATALOG','SALES','CUSTOMERS','SUPPLIERS','WAREHOUSES','INVENTORY','REPORTS')) OR
-        (bt.code = 'SERVICES'      AND m.code IN ('CATALOG','SALES','CUSTOMERS','FINANCE','REPORTS')) OR
-        (bt.code = 'MANUFACTURING' AND m.code IN ('CATALOG','SALES','CUSTOMERS','SUPPLIERS','WAREHOUSES','INVENTORY','REPORTS')) OR
-        (bt.code = 'OTHER'         AND m.code IN ('CATALOG'))
-    )
-) AS src
+SELECT bt.id, m.id, 1, m.sort_order
+FROM business_types bt
+JOIN modules m ON (
+    (bt.code = 'RETAIL'        AND m.code IN ('CATALOG','SALES','CUSTOMERS','WAREHOUSES','INVENTORY','REPORTS')) OR
+    (bt.code = 'FNB'           AND m.code IN ('CATALOG','SALES','CUSTOMERS','SUPPLIERS','WAREHOUSES','INVENTORY','REPORTS')) OR
+    (bt.code = 'DISTRIBUTOR'   AND m.code IN ('CATALOG','SALES','CUSTOMERS','SUPPLIERS','WAREHOUSES','INVENTORY','REPORTS')) OR
+    (bt.code = 'SERVICES'      AND m.code IN ('CATALOG','SALES','CUSTOMERS','FINANCE','REPORTS')) OR
+    (bt.code = 'MANUFACTURING' AND m.code IN ('CATALOG','SALES','CUSTOMERS','SUPPLIERS','WAREHOUSES','INVENTORY','REPORTS')) OR
+    (bt.code = 'OTHER'         AND m.code IN ('CATALOG'))
+)
 ON DUPLICATE KEY UPDATE
-    default_enabled = src.default_enabled,
-    sort_order      = src.sort_order;
+    default_enabled = 1,
+    sort_order      = m.sort_order;

@@ -166,12 +166,14 @@ async function seedIdempotentlyZeroWarnings(conn: Connection): Promise<void> {
     'database/seed_permissions.sql',
   ]) {
     const seedSql = readSqlFile(seedPath);
+    console.log(`[INFO] Menjalankan seed ${seedPath} (run 1)...`);
     await conn.query(seedSql);
     const [warn1] = await conn.query<RowDataPacket[]>('SHOW WARNINGS');
     assert(
       warn1.length === 0,
       `Seed ${seedPath} (run 1) menghasilkan warning MySQL: ${JSON.stringify(warn1)}`
     );
+    console.log(`[INFO] Menjalankan seed ${seedPath} (run 2)...`);
     await conn.query(seedSql);
     const [warn2] = await conn.query<RowDataPacket[]>('SHOW WARNINGS');
     assert(
@@ -180,12 +182,10 @@ async function seedIdempotentlyZeroWarnings(conn: Connection): Promise<void> {
     );
   }
 
-  const [[bt], [mod], [dep], [perm]] = await Promise.all([
-    conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM business_types'),
-    conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM modules'),
-    conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM module_dependencies'),
-    conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM permissions'),
-  ]);
+  const [bt] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM business_types');
+  const [mod] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM modules');
+  const [dep] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM module_dependencies');
+  const [perm] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM permissions');
   assert(Number(bt[0].cnt) === 6, `Expected 6 business_types, got ${bt[0].cnt}`);
   assert(Number(mod[0].cnt) === 20, `Expected 20 modules, got ${mod[0].cnt}`);
   assert(Number(dep[0].cnt) === 4, `Expected 4 module_dependencies, got ${dep[0].cnt}`);
@@ -396,7 +396,7 @@ async function verifyAllSixRestrictFks(conn: Connection, dbName: string): Promis
 
     const insertUser = async (email: string) => {
       const [res] = await conn.query<mysql.ResultSetHeader>(
-        'INSERT INTO users (email, password_hash, full_name, status) VALUES (?, "hash", "Test", "active")',
+        "INSERT INTO users (email, password_hash, full_name, status) VALUES (?, 'hash', 'Test', 'active')",
         [email]
       );
       return res.insertId;
@@ -828,6 +828,14 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  if (err && typeof err === 'object') {
+    const e = err as { message?: string; code?: string; errno?: number; sqlState?: string; sqlMessage?: string };
+    console.error('GATE ERROR:', e.message ?? String(err));
+    if (e.code || e.errno !== undefined || e.sqlState) {
+      console.error(`MYSQL DETAILS: code=${e.code ?? ''} errno=${e.errno ?? ''} sqlState=${e.sqlState ?? ''} sqlMessage=${e.sqlMessage ?? ''}`);
+    }
+  } else {
+    console.error(err);
+  }
   process.exit(1);
 });
