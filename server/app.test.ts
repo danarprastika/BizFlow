@@ -1,0 +1,90 @@
+import http from 'node:http';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from './app';
+
+async function withServer(fn: (baseUrl: string) => Promise<void>) {
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  try {
+    await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
+  }
+}
+
+test('GET /api/health returns security headers and real environment state', async () => {
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/health`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.ok(res.headers.get('x-request-id'));
+    const body = (await res.json()) as {
+      service: string;
+      database: { connected: boolean };
+    };
+    assert.equal(body.service, 'bizflow-stage1-workbench');
+    assert.equal(body.database.connected, false);
+  });
+});
+
+test('GET /api/spec/schema returns passing composite FK audit', async () => {
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/spec/schema`);
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { audit: { passed: boolean; totalTables: number } };
+    assert.equal(body.audit.passed, true);
+    assert.equal(body.audit.totalTables, 32);
+  });
+});
+
+test('GET /api/artifacts blocks path traversal attempts with 404', async () => {
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/artifacts/..%2Fpackage.json`);
+    assert.equal(res.status, 404);
+  });
+});
+
+test('POST /api/verify/access-decision rejects spoofed tenant and redacts secrets', async () => {
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/verify/access-decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        isAuthenticated: true,
+        sessionRevoked: false,
+        activeOrgId: 'org-retail-a',
+        clientSuppliedOrgId: 'org-services-b',
+        targetResourceOrgId: 'org-services-b',
+        organizationStatus: 'active',
+        membershipStatus: 'active',
+        roleCode: 'OWNER',
+        requiredModule: 'SALES',
+        enabledModules: ['CATALOG', 'SALES'],
+        requiredPermission: 'sales.create',
+        accessScope: 'all_branches',
+        assignedBranchIds: [],
+        metadata: { password: 'should-never-appear' },
+      }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      decision: {
+        allowed: boolean;
+        httpStatus: number;
+        reasonCode: string;
+        sanitizedAuditMetadata: { password: string };
+      };
+    };
+    assert.equal(body.decision.allowed, false);
+    assert.equal(body.decision.httpStatus, 403);
+    assert.equal(body.decision.reasonCode, 'TENANT_SPOOFING_BLOCKED');
+    assert.equal(body.decision.sanitizedAuditMetadata.password, '[REDACTED]');
+  });
+});

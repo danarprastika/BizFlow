@@ -1,0 +1,6 @@
+{
+  "name": "BizFlow",
+  "description": "Stage 1 Architecture Analysis, Multi-Tenant Database Blueprint, and Environment Workbench for BizFlow SaaS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

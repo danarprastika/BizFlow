@@ -1,0 +1,28 @@
+# Local MySQL 8.4 LTS for BizFlow Database Gate (Windows / Linux / macOS)
+# Set MYSQL_ROOT_PASSWORD and MYSQL_PASSWORD in your local .env before running.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: bizflow-mysql84
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-bizflow_gate_test}
+      MYSQL_USER: ${MYSQL_USER:-bizflow_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in your local .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in your local .env}
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - bizflow_mysql84_data:/var/lib/mysql
+
+volumes:
+  bizflow_mysql84_data:

@@ -1,0 +1,88 @@
+name: BizFlow Oracle MySQL 8.4 LTS Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  mysql-gate:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_ephemeral_root_only
+          MYSQL_DATABASE: bizflow_gate_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_ephemeral_root_only"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Security dependency audit
+        run: bun audit
+
+      - name: Run unit & API tests
+        run: bun run test
+
+      - name: Typecheck & build
+        run: |
+          bun run lint
+          bun run build
+
+      - name: Verify Drizzle Kit CLI
+        run: bunx drizzle-kit --version
+
+      - name: Run real Oracle MySQL 8.4.x LTS gate (Fresh Install + Upgrade Migration)
+        id: mysql_gate
+        shell: bash
+        env:
+          MYSQL_TEST_URL: mysql://root:ci_ephemeral_root_only@127.0.0.1:3306/bizflow_gate_test
+        run: |
+          set -o pipefail
+          bun run test:mysql-gate | tee mysql-gate-output.txt
+
+      - name: Write gate summary (URL, commit SHA & full PASS output)
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## BizFlow Oracle MySQL 8.4 LTS Database Gate"
+            echo "- **Workflow Run URL:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- **Commit SHA:** \`${{ github.sha }}\`"
+            echo "- **Branch / Ref:** \`${{ github.ref_name }}\`"
+            echo "- **MySQL Gate Step Result:** \`${{ steps.mysql_gate.outcome }}\`"
+            echo ""
+            echo "### Gate Output"
+            echo '```text'
+            if [ -f mysql-gate-output.txt ]; then
+              cat mysql-gate-output.txt
+            else
+              echo "(mysql-gate-output.txt belum dihasilkan)"
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload gate report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysql-gate-report
+          path: mysql-gate-output.txt
+          if-no-files-found: ignore
