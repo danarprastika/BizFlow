@@ -360,7 +360,7 @@ async function runAllTenCheckTests(conn: Connection): Promise<void> {
       'CHECK chk_payments_amount_pos',
       () =>
         conn.query(
-          "INSERT INTO payments (organization_id, sale_id, payment_method, amount, recorded_by_member_id) VALUES (?, ?, 'cash', 0.00, ?)",
+          "INSERT INTO payments (organization_id, sale_id, payment_method, amount, recorded_by_member_id, paid_at) VALUES (?, ?, 'cash', 0.00, ?, UTC_TIMESTAMP(6))",
           [orgId, saleId, memberId]
         ),
       3819
