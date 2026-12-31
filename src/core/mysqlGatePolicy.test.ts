@@ -69,3 +69,38 @@ test('buildPreMigrationV1Sql transforms all 6 historical v1 FKs cleanly without 
   assert.equal(EXPECTED_RESTRICT_FKS.length, 6);
   assert.equal(EXPECTED_CHECK_CONSTRAINTS.length, 10);
 });
+
+test('migration 0001 splits DROP FOREIGN KEY and ADD CONSTRAINT into separate ALTER TABLE statements', () => {
+  const migPath = path.resolve(process.cwd(), 'database/migrations/0001_fix_referential_actions.sql');
+  const rawMig = fs.readFileSync(migPath, 'utf8');
+  const statements = rawMig
+    .replace(/--.*$/gm, '')
+    .split(';')
+    .map((s) => s.trim())
+    .filter((s) => /^ALTER\s+TABLE/i.test(s));
+
+  assert.equal(statements.length, 12);
+
+  for (const stmt of statements) {
+    const dropMatches = [...stmt.matchAll(/DROP\s+FOREIGN\s+KEY\s+`?(\w+)`?/gi)].map((m) => m[1]);
+    const addMatches = [...stmt.matchAll(/ADD\s+CONSTRAINT\s+`?(\w+)`?/gi)].map((m) => m[1]);
+    const overlap = dropMatches.filter((name) => addMatches.includes(name));
+    assert.deepEqual(
+      overlap,
+      [],
+      `ALTER TABLE reuses FK constraint name in a single statement (MySQL 8.4 errno 1826): ${overlap.join(', ')}`
+    );
+  }
+
+  for (const fk of EXPECTED_RESTRICT_FKS) {
+    assert.ok(
+      statements.some((s) => new RegExp(`ALTER\\s+TABLE\\s+${fk.table}\\b[\\s\\S]*DROP\\s+FOREIGN\\s+KEY\\s+${fk.name}\\b`, 'i').test(s)),
+      `Missing separate DROP FOREIGN KEY for ${fk.table}.${fk.name}`
+    );
+    assert.ok(
+      statements.some((s) => new RegExp(`ALTER\\s+TABLE\\s+${fk.table}\\b[\\s\\S]*ADD\\s+CONSTRAINT\\s+${fk.name}\\b[\\s\\S]*ON\\s+DELETE\\s+RESTRICT`, 'i').test(s)),
+      `Missing separate ADD CONSTRAINT ... ON DELETE RESTRICT for ${fk.table}.${fk.name}`
+    );
+  }
+});
+

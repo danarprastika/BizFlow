@@ -701,6 +701,19 @@ async function runUpgradeMigrationSuite(
         'Fixture data hilang/berubah setelah migration 0001.'
       );
 
+      // Verify all 6 FKs (including single-column fk_mod_dep_module) are now RESTRICT
+      for (const fk of EXPECTED_RESTRICT_FKS) {
+        const [rc] = await upConn.query<RowDataPacket[]>(
+          `SELECT DELETE_RULE AS DELETE_RULE FROM information_schema.referential_constraints
+           WHERE CONSTRAINT_SCHEMA = ? AND TABLE_NAME = ? AND CONSTRAINT_NAME = ?`,
+          [upgradeDb, fk.table, fk.name]
+        );
+        assert(
+          String(rc[0]?.DELETE_RULE ?? '') === 'RESTRICT',
+          `Post-migration ${fk.table}.${fk.name} expected RESTRICT, got ${rc[0]?.DELETE_RULE}`
+        );
+      }
+
       // Verify 100% schema parity against Fresh v2.0 DB
       const upgradedSnapshot = await captureSchemaSnapshot(upConn, upgradeDb);
       diffArrays('tables', freshSnapshot.tables, upgradedSnapshot.tables);
@@ -709,7 +722,7 @@ async function runUpgradeMigrationSuite(
       diffArrays('checks', freshSnapshot.checks, upgradedSnapshot.checks);
 
       console.log(
-        '[PASS UPGRADE-B2] Migration 0001_fix_referential_actions.sql sukses; data fixture utuh & paritas 100% dengan fresh v2.0 (32 tabel, 28 composite FK, 10 CHECK, seluruh kolom).'
+        '[PASS UPGRADE-B2] Migration 0001_fix_referential_actions.sql sukses; data fixture utuh, seluruh 6 FK RESTRICT & paritas 100% dengan fresh v2.0 (32 tabel, 28 composite FK, 10 CHECK, seluruh kolom).'
       );
     } finally {
       await upConn.end();
