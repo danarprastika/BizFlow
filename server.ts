@@ -4,11 +4,13 @@ import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './server/app';
 import { createDbConnection, resolveDatabaseUrl } from './src/db/client';
+import { assertProductionSecurityConfig } from './src/server/security/runtimeConfig';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const isProd = process.env.NODE_ENV === 'production';
 
 async function start() {
+  assertProductionSecurityConfig(process.env);
   const dbUrl = resolveDatabaseUrl();
   const dbBundle = dbUrl ? createDbConnection(dbUrl) : null;
   const app = createApp({ db: dbBundle?.db });

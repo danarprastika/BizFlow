@@ -141,7 +141,7 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleCode, string[]> = {
 };
 
 const SENSITIVE_KEY_PATTERN =
-  /(password|pass|secret|token|cookie|authorization|api[_-]?key|card|cvv|pin)/i;
+  /(password|pass|secret|token|cookie|authorization|bearer|csrf|api[_-]?key|card|cvv|pin)/i;
 
 /**
  * Strips secrets/tokens from audit metadata before append-only logging.

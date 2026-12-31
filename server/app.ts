@@ -21,6 +21,13 @@ import type {
 import type { BizFlowDb } from '../src/db/client';
 import { createAuthRouter } from '../src/server/modules/auth/authRoutes';
 import { AuthService, type AuthMailSink } from '../src/server/modules/auth/authService';
+import {
+  createOrganizationsRouter,
+  createWorkspacesRouter,
+} from '../src/server/modules/organizations/orgRoutes';
+import { OrganizationService } from '../src/server/modules/organizations/orgService';
+import { resolveEmailAdapterFromEnv } from '../src/server/security/emailAdapter';
+import { assertProductionSecurityConfig } from '../src/server/security/runtimeConfig';
 
 const ROOT_DIR = path.resolve(process.cwd());
 const STARTED_AT = Date.now();
@@ -77,7 +84,12 @@ const ALLOWED_ARTIFACTS: Record<
   'STAGE_2_MILESTONE_1_REPORT.md': {
     relPath: 'docs/STAGE_2_MILESTONE_1_REPORT.md',
     category: 'Architecture Doc',
-    description: 'Laporan verifikasi lokal & status CI integrasi MySQL 8.4 LTS untuk Stage 2 Milestone 1.',
+    description: 'Laporan verifikasi Stage 2 Milestone 1 — PASS di Oracle MySQL 8.4.13 LTS (runs/52957227154).',
+  },
+  'STAGE_2_MILESTONE_2_REPORT.md': {
+    relPath: 'docs/STAGE_2_MILESTONE_2_REPORT.md',
+    category: 'Architecture Doc',
+    description: 'Laporan verifikasi lokal & status CI integrasi MySQL 8.4 LTS untuk Stage 2 Milestone 2.',
   },
   'MYSQL_GATE_GUIDE.md': {
     relPath: 'docs/MYSQL_GATE_GUIDE.md',
@@ -158,21 +170,26 @@ export interface CreateAppOptions {
   loginMaxPerWindow?: number;
   authMaxPerWindow?: number;
   rateWindowMs?: number;
+  envOverride?: Record<string, string | undefined>;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
+  const effectiveEnv = options.envOverride ?? process.env;
+  // Fail fast in production if SESSION_COOKIE_SECURE=false or SECRET_KEY is missing/weak.
+  const runtimeSecurity = assertProductionSecurityConfig(effectiveEnv);
+
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
 
-  const envSecret = (process.env.SECRET_KEY ?? '').trim();
   const csrfSecret =
     options.csrfSecret ||
-    (envSecret && !envSecret.includes('replace-with')
-      ? envSecret
-      : crypto.randomBytes(32).toString('hex'));
+    runtimeSecurity.secretKey ||
+    crypto.randomBytes(32).toString('hex');
 
-  const authService = options.db ? new AuthService(options.db, options.authMailSink) : null;
+  const mailAdapter = options.authMailSink ?? resolveEmailAdapterFromEnv(effectiveEnv);
+  const authService = options.db ? new AuthService(options.db, mailAdapter) : null;
+  const orgService = options.db ? new OrganizationService(options.db) : null;
 
   // Baseline security headers & correlation request ID
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -198,6 +215,24 @@ export function createApp(options: CreateAppOptions = {}) {
     })
   );
 
+  // Stage 2 Milestone 2 — Organization Registration & Multi-Workspace Switching
+  app.use(
+    '/api/organizations',
+    createOrganizationsRouter({
+      authService,
+      orgService,
+      csrfSecret,
+    })
+  );
+  app.use(
+    '/api/workspaces',
+    createWorkspacesRouter({
+      authService,
+      orgService,
+      csrfSecret,
+    })
+  );
+
   app.get('/api/health', (_req: Request, res: Response) => {
     const dbUrl = (process.env.DATABASE_URL ?? '').trim();
     const isDbConfigured =
@@ -206,7 +241,7 @@ export function createApp(options: CreateAppOptions = {}) {
     const payload: HealthPayload = {
       status: isDbConfigured ? 'ok' : 'degraded',
       service: 'bizflow-stage1-workbench',
-      stage: 'Stage 2 M1 — Identity, Auth & Session Foundation',
+      stage: 'Stage 2 M2 — Org, Multi-Workspace & Audit',
       runtime: `Node.js ${process.version} / Express`,
       timestampUtc: new Date().toISOString(),
       uptimeSeconds: Math.floor((Date.now() - STARTED_AT) / 1000),

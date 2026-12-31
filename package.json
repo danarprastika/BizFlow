@@ -8,9 +8,10 @@
     "start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/core/*.test.ts src/db/*.test.ts src/server/security/*.test.ts src/server/modules/auth/*.test.ts server/*.test.ts",
+    "test": "tsx --test src/core/*.test.ts src/db/*.test.ts src/server/security/*.test.ts src/server/modules/auth/*.test.ts src/server/modules/organizations/*.test.ts server/*.test.ts",
     "test:mysql-gate": "tsx scripts/verify_mysql_gate.ts",
     "test:stage2-m1-mysql": "tsx scripts/verify_stage2_m1_mysql.ts",
+    "test:stage2-m2-mysql": "tsx scripts/verify_stage2_m2_mysql.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

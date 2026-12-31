@@ -18,21 +18,23 @@ export interface CookieRuntimeConfig {
 }
 
 export function resolveCookieConfig(): CookieRuntimeConfig {
-  const isProd = (process.env.APP_ENV ?? process.env.NODE_ENV ?? 'development') === 'production';
+  const isProd =
+    (process.env.APP_ENV ?? process.env.NODE_ENV ?? 'development').trim().toLowerCase() ===
+    'production';
   const rawSecure = (process.env.SESSION_COOKIE_SECURE ?? '').trim().toLowerCase();
   const rawSameSite = (process.env.SESSION_COOKIE_SAMESITE ?? 'Lax').trim();
   const sameSite: SameSitePolicy =
     rawSameSite === 'None' || rawSameSite === 'Strict' ? rawSameSite : 'Lax';
 
-  // SameSite=None always requires Secure; production defaults to Secure=true.
+  if (isProd && rawSecure === 'false') {
+    throw new Error(
+      'STARTUP BLOCKED: SESSION_COOKIE_SECURE tidak boleh false pada environment production.'
+    );
+  }
+
+  // SameSite=None and production always enforce Secure=true.
   const secure =
-    sameSite === 'None'
-      ? true
-      : rawSecure === 'true'
-        ? true
-        : rawSecure === 'false'
-          ? false
-          : isProd;
+    sameSite === 'None' ? true : isProd ? true : rawSecure === 'true';
 
   return {
     sessionCookieName: secure ? '__Host-bf_session' : 'bf_session',

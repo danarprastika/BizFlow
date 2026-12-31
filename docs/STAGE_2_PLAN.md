@@ -12,7 +12,7 @@ Setiap milestone menghasilkan: source code modular, automated unit tests (lokal)
 
 ---
 
-### Milestone 1 — Drizzle Schema v2.0 + Identity, Auth, Tokens & Session Management *(Sedang Dikerjakan)*
+### Milestone 1 — Drizzle Schema v2.0 + Identity, Auth, Tokens & Session Management *(`PASS` — CI [`runs/52957227154`](https://github.com/danarprastika/BizFlow/actions/runs/52957227154), `c7d029c0`)*
 - **Database Layer (tanpa mengubah DDL v2.0):**
   - `src/db/schema.ts`: Pemetaan lengkap **32 tabel** `database/schema_mysql_v2.sql` ke Drizzle ORM (`drizzle-orm/mysql-core`).
   - `src/db/client.ts`: Factory pool `mysql2/promise` + Drizzle (`timezone: 'Z'`, wajib `DATABASE_URL` dari `process.env`).
@@ -37,12 +37,12 @@ Setiap milestone menghasilkan: source code modular, automated unit tests (lokal)
 
 ---
 
-### Milestone 2 — Organization Registration, Membership, Multi-Workspace & Audit Logging
-- `POST /api/organizations`: Registrasi organisasi atomik (insert `organizations`, seed 8 default `roles` & `role_permissions` dari tabel global `permissions`, insert creator sebagai `OWNER` di `organization_members`, set `user_sessions.active_org_id`, catat `audit_logs`).
-- `GET /api/workspaces`: Daftar seluruh organisasi yang diikuti user beserta role & status.
-- `POST /api/workspaces/switch`: Verifikasi membership aktif server-side, perbarui `user_sessions.active_org_id`, rotasi sesi opsional, catat `audit_logs`.
-- Append-only `auditService.ts` dengan `sanitizeAuditMetadata()`.
-- **Tests:** 1 user bergabung ke 2+ organisasi, perpindahan workspace terverifikasi, audit log bebas token/password.
+### Milestone 2 — Auth Hardening, Organization Registration, Multi-Workspace & Append-Only Audit Logging *(`PENDING CI` — Lokal Selesai)*
+- **Auth Hardening:** Startup production fail-fast (`SESSION_COOKIE_SECURE=false` & `SECRET_KEY` lemah/kosong ditolak), akun `pending`/unverified diblokir membuat organisasi (`403 EMAIL_NOT_VERIFIED`), email delivery adapter (`memory-test-sink`, `disabled`, HTTPS webhook & validasi SMTP), dokumentasi batas single-instance `MemoryRateLimiter` + rencana shared `RateLimitStore`, dan perluasan redaksi kunci sensitif (`csrf`, `bearer`).
+- `POST /api/organizations`: Registrasi organisasi atomik (verifikasi `business_types`, insert `organizations`, seed 8 default `roles` & `role_permissions` dari tabel global `permissions`, insert creator sebagai `OWNER` dengan `all_branches` di `organization_members`, set `user_sessions.active_org_id`, catat `audit_logs`).
+- `GET /api/workspaces`, `GET /api/workspaces/current`, `POST /api/workspaces/switch`: Verifikasi live membership & status organisasi server-side, bersihkan `active_org_id` bila akses hilang (`403 WORKSPACE_ACCESS_REVOKED`), tolak non-member (`403`), catat `audit_logs`.
+- Append-only `auditService.ts` dengan `sanitizeAuditMetadata()` (tanpa fungsi/route update atau delete; dilengkapi panduan privilege `INSERT, SELECT` di MySQL produksi).
+- **Tests:** Unit tests lokal (`hardening.test.ts`, `orgValidators.test.ts`, `server/app.test.ts`) dan integration test live Oracle MySQL `8.4.x` (`scripts/verify_stage2_m2_mysql.ts`, script `bun run test:stage2-m2-mysql` di `.github/workflows/mysql-gate.yml`).
 
 ---
 

@@ -132,3 +132,51 @@ test('Stage 2 M1 auth routes enforce CSRF and fail closed with 503 when DB is un
   });
 });
 
+test('Stage 2 M2 enforces startup guards, CSRF on org/workspace routes, and no audit mutate routes', async () => {
+  assert.throws(
+    () =>
+      createApp({
+        envOverride: {
+          NODE_ENV: 'production',
+          SESSION_COOKIE_SECURE: 'false',
+          SECRET_KEY: 'x'.repeat(40),
+        },
+      }),
+    /SESSION_COOKIE_SECURE/
+  );
+  assert.throws(
+    () =>
+      createApp({
+        envOverride: {
+          NODE_ENV: 'production',
+          SECRET_KEY: '',
+        },
+      }),
+    /SECRET_KEY/
+  );
+
+  await withServer(async (baseUrl) => {
+    const noCsrfOrg = await fetch(`${baseUrl}/api/organizations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Org Test',
+        slug: 'org-test',
+        primaryBusinessTypeCode: 'RETAIL',
+      }),
+    });
+    assert.equal(noCsrfOrg.status, 403);
+
+    const noCsrfSwitch = await fetch(`${baseUrl}/api/workspaces/switch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organizationId: 1 }),
+    });
+    assert.equal(noCsrfSwitch.status, 403);
+
+    for (const method of ['PUT', 'PATCH', 'DELETE']) {
+      const res = await fetch(`${baseUrl}/api/audit-logs/1`, { method });
+      assert.equal(res.status, 404);
+    }
+  });
+});

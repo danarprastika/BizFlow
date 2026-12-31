@@ -6,20 +6,36 @@ export interface RateLimitRule {
   windowMs: number;
 }
 
+export interface RateLimitOutcome {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+}
+
+/**
+ * Storage contract enabling drop-in replacement with shared Redis / MySQL storage
+ * before horizontal multi-instance deployment.
+ */
+export interface RateLimitStore {
+  check(key: string, maxRequests: number, windowMs: number, now?: number): RateLimitOutcome;
+  clear(): void;
+}
+
 interface CounterEntry {
   count: number;
   resetAt: number;
 }
 
-export class MemoryRateLimiter {
+/**
+ * Single-instance in-memory rate limiter (suitable for single-process MVP only).
+ * Before horizontal scaling across multiple nodes, swap with a shared Redis or
+ * MySQL-backed RateLimitStore implementation.
+ */
+export class MemoryRateLimiter implements RateLimitStore {
   private readonly store = new Map<string, CounterEntry>();
   private lastCleanup = Date.now();
 
-  check(key: string, maxRequests: number, windowMs: number, now = Date.now()): {
-    allowed: boolean;
-    remaining: number;
-    retryAfterSeconds: number;
-  } {
+  check(key: string, maxRequests: number, windowMs: number, now = Date.now()): RateLimitOutcome {
     if (now - this.lastCleanup > 60_000) {
       this.prune(now);
     }
